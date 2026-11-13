@@ -1,0 +1,54 @@
+{
+  "name": "dsh-recent-sessions",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Recent sessions across every workspace, newest interaction first: filter, search, auto-tag, archive in bulk, and export to Markdown, text, HTML, Word or PDF.",
+  "type": "module",
+  "author": "jusong",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jusong/dsh-recent-sessions.git"
+  },
+  "homepage": "https://github.com/jusong/dsh-recent-sessions",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "plugin",
+    "sessions",
+    "export",
+    "web-ui"
+  ],
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "locale",
+    "icon.svg",
+    "cordis.patch.yml",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-context-menu",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  }
+}

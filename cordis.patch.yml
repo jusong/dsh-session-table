@@ -1,0 +1,5 @@
+# Bundle layer: the Host half is a no-op; the `dsh.client` declaration loads
+# ./client, which fills the sidebar navigation row and the main panel.
+- insert:
+    - id: dsh-recent-sessions
+      name: dsh-recent-sessions
