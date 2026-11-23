@@ -32,6 +32,7 @@
     "icon.svg",
     "cordis.patch.yml",
     "docs",
+    "screenshots.json",
     "README.md",
     "LICENSE"
   ],

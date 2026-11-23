@@ -1,6 +1,6 @@
 # dsh-recent-sessions
 
-![最近会话列表](docs/screenshot.webp)
+![最近会话列表](docs/screenshot.png)
 
 DSH 的「最近会话」页：把所有工作区的会话放进一张表，按最后一次交互时间倒序；可以筛选、搜索、批量归档，并导出成 Markdown / 纯文本 / HTML / Word / PDF。
 
