@@ -208,7 +208,7 @@ test('apply() fills the navigation row, the page, the header seat and the sessio
   assert.equal(main.options.key, row.options.id)
   assert.equal(row.options.label(), '最近会话')
   assert.equal(row.options.order, 5)
-  assert.equal(header.options.id, 'recent-sessions-back')
+  assert.equal(header.options.id, 'session-workbench-back')
 
   assert.equal(menus.length, 1)
   assert.equal(menus[0].target, 'session')
@@ -216,11 +216,11 @@ test('apply() fills the navigation row, the page, the header seat and the sessio
   assert.equal(actions.length, 1)
   assert.equal(actions[0].label, '导出')
   assert.deepEqual(actions[0].children.map((action) => action.id), [
-    'dsh-recent-sessions.export.md',
-    'dsh-recent-sessions.export.txt',
-    'dsh-recent-sessions.export.html',
-    'dsh-recent-sessions.export.doc',
-    'dsh-recent-sessions.export.pdf',
+    'dsh-session-workbench.export.md',
+    'dsh-session-workbench.export.txt',
+    'dsh-session-workbench.export.html',
+    'dsh-session-workbench.export.doc',
+    'dsh-session-workbench.export.pdf',
   ])
 
   const props = main.options.inject()
@@ -238,7 +238,7 @@ test('apply() fills the navigation row, the page, the header seat and the sessio
   ])
 
   header.options.inject('s1').back()
-  assert.deepEqual(calls.at(-1), ['panel', 'recent-sessions'])
+  assert.deepEqual(calls.at(-1), ['panel', 'session-workbench'])
 })
 
 /** Host context: capture the registered route and answer the query service. */
@@ -264,7 +264,7 @@ test('Host route reports each session creation time', async () => {
   ])
   applyHost(ctx)
   assert.equal(routes.length, 1)
-  assert.equal(routes[0].path, '/api/dsh-recent-sessions/created-at')
+  assert.equal(routes[0].path, '/api/dsh-session-workbench/created-at')
   const response = await routes[0].fetch({ signal: new AbortController().signal })
   assert.deepEqual(await response.json(), { ok: true, value: { s1: 1000, s2: 2000 } })
 })

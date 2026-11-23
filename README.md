@@ -1,10 +1,12 @@
-# dsh-recent-sessions
+# dsh-session-workbench
 
 ![最近会话列表](docs/screenshot.png)
 
-DSH 的「最近会话」页：把所有工作区的会话放进一张表，按最后一次交互时间倒序；可以筛选、搜索、批量归档，并导出成 Markdown / 纯文本 / HTML / Word / PDF。
+把所有工作区的会话放进一张按最后交互倒序、可按列排序的表，然后**归档**、**导出**。导出支持 Markdown / 纯文本 / HTML / Word / PDF，可以单个导，也可以勾一批一起导。
 
-DSH 自带的侧边栏会话列表是按工作区分组的；这个插件补的是「跨工作区、一条时间线、带筛选和导出」的那一版。
+DSH 自带的侧边栏会话列表是按工作区分组的，也没有导出；这个插件补的是「跨工作区一条时间线 + 管理 + 导出」这一层。
+
+> 侧栏入口名仍叫「最近会话」——插件名（以及仓库名）改成 `dsh-session-workbench`，是因为插件市场里已经有六个同叫 `dsh-recent-sessions` 的列表插件，其中两个还共用同一个面板 ID，装在一起会互相顶掉。
 
 ## 功能
 
@@ -25,14 +27,14 @@ DSH 自带的侧边栏会话列表是按工作区分组的；这个插件补的�
 在侧栏 **插件 → 添加插件 → 安装第三方插件**，输入：
 
 ```text
-github:jusong/dsh-recent-sessions
+github:jusong/dsh-session-workbench
 ```
 
-也可以直接选本地目录，或用插件的 `install_bundle` 指向本仓库目录。安装后在插件列表里启用 `dsh-recent-sessions`，刷新窗口即可看到入口。
+也可以直接选本地目录，或用插件的 `install_bundle` 指向本仓库目录。安装后在插件列表里启用 `dsh-session-workbench`，刷新窗口即可看到入口。
 
 ## 说明与限制
 
-- 会话的「创建」日期不在 DSH 的客户端会话摘要里，所以插件带了一条 Host 路由 `GET /api/dsh-recent-sessions/created-at`（读 session-query 的 header）。装完如果这一列显示「—」，说明 Host 半边还没重载，重启一次应用即可。
+- 会话的「创建」日期不在 DSH 的客户端会话摘要里，所以插件带了一条 Host 路由 `GET /api/dsh-session-workbench/created-at`（读 session-query 的 header）。装完如果这一列显示「—」，说明 Host 半边还没重载，重启一次应用即可。
 - 导出项注册在平台的「会话」右键菜单上（按目标类型合并），所以 **DSH 原生侧边栏**的会话右键菜单也会多出这一个「导出」二级菜单。
 - PDF 走系统打印对话框「另存为 PDF」，页面内没有 PDF 生成器。
 - `.doc` 是 Word 能打开的 HTML 文档，不是二进制 docx。HTML/DOC/PDF 共用一个精简 Markdown 渲染器（标题、引用、代码块、列表、行内代码与加粗），表格等按纯文本呈现。
