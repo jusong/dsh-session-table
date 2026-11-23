@@ -1,5 +1,5 @@
 {
-  "name": "dsh-session-workbench",
+  "name": "dsh-session-table",
   "version": "0.1.0",
   "private": true,
   "description": "Session workbench for DeepSeek Harness: every session across all workspaces in one sortable table sorted by last interaction, with filters, keyword and content search, auto tags, bulk archive, and export to Markdown, text, HTML, Word or PDF.",
@@ -8,9 +8,9 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jusong/dsh-session-workbench.git"
+    "url": "git+https://github.com/jusong/dsh-session-table.git"
   },
-  "homepage": "https://github.com/jusong/dsh-session-workbench",
+  "homepage": "https://github.com/jusong/dsh-session-table",
   "keywords": [
     "deepseek-harness",
     "dsh",
