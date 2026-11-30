@@ -19,7 +19,7 @@ globalThis.window = {
 
 await import('./lib/client.js')
 const { apply: applyHost } = await import('./lib/index.js')
-const { recentSessions, buildRows, filterRows, sortRows, tagsFor, markdownToHtml, plainText } = client.internals
+const { recentSessions, buildRows, filterRows, sortRows, contentSnippets, tagsFor, markdownToHtml, plainText } = client.internals
 
 const session = (id, updatedAt, extra = {}) => ({ id, title: id, updatedAt, ...extra })
 
@@ -142,6 +142,20 @@ test('query matches titles and workspaces, or the Host content hits', () => {
   assert.deepEqual(ids(filterRows(rows, { ...base, query: 'harness' }, NOW)), ['a', 'c'])
   assert.deepEqual(ids(filterRows(rows, { ...base, query: 'nothing' }, NOW)), [])
   assert.deepEqual(ids(filterRows(rows, { ...base, query: 'nothing', contentIds: new Set(['b']) }, NOW)), ['b'])
+})
+
+test('content hits keep their excerpt, collapsed to one line', () => {
+  const snippets = contentSnippets({
+    items: [
+      { sessionId: 'a', snippet: 'first line\n  second   line' },
+      { sessionId: 'b', snippet: '   ' },
+      { sessionId: 'c' },
+    ],
+  })
+  assert.deepEqual([...snippets.keys()], ['a'])
+  assert.equal(snippets.get('a'), 'first line second line')
+  assert.equal(contentSnippets({ items: [] }).size, 0)
+  assert.equal(contentSnippets(undefined).size, 0)
 })
 
 test('markdown exports render structure and escape HTML', () => {
