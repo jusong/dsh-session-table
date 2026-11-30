@@ -18,7 +18,7 @@ globalThis.window = {
 }
 
 await import('./lib/client.js')
-const { apply: applyHost } = await import('./lib/index.js')
+const { apply: applyHost, createSearchIndex, buildExcerpt } = await import('./lib/index.js')
 const { recentSessions, buildRows, filterRows, sortRows, contentSnippets, tagsFor, markdownToHtml, plainText } = client.internals
 
 const session = (id, updatedAt, extra = {}) => ({ id, title: id, updatedAt, ...extra })
@@ -173,7 +173,7 @@ test('plain text drops the markers', () => {
   assert.equal(plainText('# T\n> q\n- item\n`code` **b**'), 'T\nq\n· item\ncode b')
 })
 
-test('apply() fills the navigation row, the page, the header seat and the session menu', () => {
+test('apply() fills the navigation row, the page, the header seat and the session menu', async () => {
   const registered = []
   const menus = []
   const owner = { slot: '' }
@@ -197,7 +197,6 @@ test('apply() fills the navigation row, the page, the header seat and the sessio
         return () => {}
       },
     },
-    sessions: { search: (...args) => calls.push(['search', ...args]) },
     workspaces: {
       archiveSession: (id) => calls.push(['archive', id]),
       unarchiveSession: (id) => calls.push(['unarchive', id]),
@@ -213,7 +212,7 @@ test('apply() fills the navigation row, the page, the header seat and the sessio
       open: (target, point) => calls.push(['menu', target, point]),
     },
   }
-  assert.deepEqual(client.inject, ['slots', 'locale', 'sessions', 'workspaces', 'uiWorkspace', 'contextMenus', 'layout'])
+  assert.deepEqual(client.inject, ['slots', 'locale', 'workspaces', 'uiWorkspace', 'contextMenus', 'layout'])
   client.apply(ctx)
 
   const main = registered.find((entry) => entry.slot === 'main')
@@ -241,29 +240,50 @@ test('apply() fills the navigation row, the page, the header seat and the sessio
   props.openSession('s1')
   props.archiveSession('s1')
   props.unarchiveSession('s1')
-  props.search('q', undefined)
   props.openSessionMenu({ id: 's1', title: 'Title' }, { x: 5, y: 6 })
   assert.deepEqual(calls, [
     ['open', 's1'],
     ['archive', 's1'],
     ['unarchive', 's1'],
-    ['search', 'q', undefined],
     ['menu', { kind: 'session', value: { sessionId: 's1', displayTitle: 'Title' } }, { x: 5, y: 6 }],
   ])
+
+  // Search goes through the plugin's own route so it can match inside a word.
+  const asked = []
+  const realFetch = globalThis.fetch
+  globalThis.fetch = async (url) => {
+    asked.push(url)
+    return { json: async () => ({ ok: true, value: { items: [], hasMore: false, partial: false } }) }
+  }
+  try {
+    const answer = await props.search('排查 插件', undefined)
+    assert.deepEqual(asked, ['api/dsh-session-table/search?q=%E6%8E%92%E6%9F%A5%20%E6%8F%92%E4%BB%B6'])
+    assert.equal(answer.ok, true)
+    assert.deepEqual(answer.value.items, [])
+  } finally {
+    globalThis.fetch = realFetch
+  }
 
   header.options.inject('s1').back()
   assert.deepEqual(calls.at(-1), ['panel', 'session-table'])
 })
 
 /** Host context: capture the registered route and answer the query service. */
-function hostContext(records, withQuery = true) {
+function hostContext(records, withQuery = true, extra = {}) {
   const routes = []
   const scope = {
     get: (name) => {
       if (name === 'connection') {
         return { fetch: { register: (route) => { routes.push(route); return () => {} } } }
       }
-      if (name === 'sessionQuery' && withQuery) return { listSessions: async () => records }
+      if (name === 'sessionQuery' && withQuery) {
+        return {
+          listSessions: async () => records,
+          searchSessions: extra.searchSessions ?? (async () => ({ items: [] })),
+          readSession: extra.readSession ?? (async (id) => ({ events: extra.events?.[id] ?? [] })),
+        }
+      }
+      if (name === 'remoteAccess') return { allows: () => true }
       return undefined
     },
     effect: (run) => run(),
@@ -277,8 +297,10 @@ test('Host route reports each session creation time', async () => {
     { header: { id: 's2', createdAt: 2000 } },
   ])
   applyHost(ctx)
-  assert.equal(routes.length, 1)
-  assert.equal(routes[0].path, '/api/dsh-session-table/created-at')
+  assert.deepEqual(routes.map((route) => route.path), [
+    '/api/dsh-session-table/created-at',
+    '/api/dsh-session-table/search',
+  ])
   const response = await routes[0].fetch({ signal: new AbortController().signal })
   assert.deepEqual(await response.json(), { ok: true, value: { s1: 1000, s2: 2000 } })
 })
@@ -289,4 +311,86 @@ test('Host route fails visibly when session-query is absent', async () => {
   const response = await routes[0].fetch({ signal: new AbortController().signal })
   assert.equal(response.status, 500)
   assert.equal((await response.json()).ok, false)
+})
+
+const message = (text) => ({ type: 'user/message', data: { content: [{ type: 'text', text }] } })
+const reply = (text) => ({ type: 'assistant/message', data: { message: { content: [{ type: 'text', text }] } } })
+
+test('excerpt stays on one line and keeps the match in view', () => {
+  assert.equal(buildExcerpt('  a\n b   c ', 'b'), 'a b c')
+  const long = `${'x'.repeat(300)}needle${'y'.repeat(300)}`
+  const excerpt = buildExcerpt(long, 'needle')
+  assert.ok(excerpt.includes('needle'))
+  assert.ok(excerpt.length <= 242)
+  assert.ok(excerpt.startsWith('…'))
+})
+
+test('search index matches inside a word, including a Chinese phrase', async () => {
+  const provider = {
+    listSessions: async () => [
+      { header: { id: 'zh', cwd: '/w' } },
+      { header: { id: 'en', cwd: '/w' } },
+    ],
+    readSession: async (id) => ({
+      events: id === 'zh'
+        ? [message('新增最近会话导航插件'), reply('已经写好了')]
+        : [message('the plugin crashes on deploy')],
+    }),
+  }
+  const index = createSearchIndex(() => 0)
+  const zh = await index.sweep(provider, { query: '插件', skip: new Set(), limit: 20, budgetMs: 1000 })
+  assert.deepEqual(zh.items.map((hit) => hit.sessionId), ['zh'])
+  assert.ok(zh.items[0].snippet.includes('插件'))
+  const en = await index.sweep(provider, { query: 'plugin', skip: new Set(), limit: 20, budgetMs: 1000 })
+  assert.deepEqual(en.items.map((hit) => hit.sessionId), ['en'])
+  const pre = await index.sweep(provider, { query: 'plug', skip: new Set(), limit: 20, budgetMs: 1000 })
+  assert.deepEqual(pre.items.map((hit) => hit.sessionId), ['en'], 'prefix matches too')
+})
+
+test('search index skips already-hit sessions, caps hits and reports a cut sweep', async () => {
+  const records = ['a', 'b', 'c'].map((id) => ({ header: { id, cwd: '/w' } }))
+  const provider = {
+    listSessions: async () => records,
+    readSession: async () => ({ events: [message('needle here')] }),
+  }
+  const index = createSearchIndex(() => 0)
+  const skipped = await index.sweep(provider, { query: 'needle', skip: new Set(['a']), limit: 20, budgetMs: 1000 })
+  assert.deepEqual(skipped.items.map((hit) => hit.sessionId), ['b', 'c'])
+  assert.equal(skipped.partial, false)
+
+  const capped = await index.sweep(provider, { query: 'needle', skip: new Set(), limit: 1, budgetMs: 1000 })
+  assert.deepEqual(capped.items.map((hit) => hit.sessionId), ['a'])
+  assert.equal(capped.hasMore, true)
+
+  let clock = 0
+  const slow = createSearchIndex(() => (clock += 10))
+  const cut = await slow.sweep(provider, { query: 'needle', skip: new Set(), limit: 20, budgetMs: 5 })
+  assert.equal(cut.partial, true)
+})
+
+test('search route merges indexed hits with the substring sweep', async () => {
+  const { ctx, routes } = hostContext(
+    [{ header: { id: 's1', cwd: '/w' } }, { header: { id: 's2', cwd: '/w' } }],
+    true,
+    {
+      searchSessions: async () => ({ items: [{ header: { id: 's1' }, bestMatch: { sessionId: 's1', snippet: 'indexed snippet' } }] }),
+      readSession: async () => ({ events: [message('中文内容在这里')] }),
+    },
+  )
+  applyHost(ctx)
+  const route = routes.find((entry) => entry.path === '/api/dsh-session-table/search')
+  const response = await route.fetch({ url: 'http://host/api/dsh-session-table/search?q=%E4%B8%AD%E6%96%87', signal: new AbortController().signal })
+  const body = await response.json()
+  assert.equal(body.ok, true)
+  assert.deepEqual(body.value.items.map((hit) => hit.sessionId), ['s1', 's2'])
+  assert.equal(body.value.items[0].snippet, 'indexed snippet')
+  assert.ok(body.value.items[1].snippet.includes('中文'))
+})
+
+test('search route answers an empty query without touching the corpus', async () => {
+  const { ctx, routes } = hostContext([], true)
+  applyHost(ctx)
+  const route = routes.find((entry) => entry.path === '/api/dsh-session-table/search')
+  const response = await route.fetch({ url: 'http://host/api/dsh-session-table/search?q=+', signal: new AbortController().signal })
+  assert.deepEqual(await response.json(), { ok: true, value: { items: [], hasMore: false, partial: false } })
 })
