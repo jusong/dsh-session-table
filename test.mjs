@@ -368,6 +368,44 @@ test('search index skips already-hit sessions, caps hits and reports a cut sweep
   assert.equal(cut.partial, true)
 })
 
+test('warm fills the cache for every session, NUL in a body included', async () => {
+  const provider = {
+    listSessions: async () => [{ header: { id: 'a', cwd: '/w' } }, { header: { id: 'b', cwd: '/w' } }],
+    readSession: async (id) => ({
+      events: [message(id === 'a' ? 'has a \u0000 nul' : 'plain')],
+    }),
+  }
+  const index = createSearchIndex(() => 0)
+  const warmed = await index.warm(provider, { budgetMs: 1000 })
+  assert.equal(warmed.partial, false)
+  assert.equal(warmed.cached, 2)
+  assert.equal(index.cache.size, 2)
+})
+
+test('warm stops when the budget runs out and leaves the rest for later', async () => {
+  let clock = 0
+  const index = createSearchIndex(() => (clock += 10))
+  const provider = {
+    listSessions: async () => ['a', 'b', 'c'].map((id) => ({ header: { id, cwd: '/w' } })),
+    readSession: async () => ({ events: [message('text')] }),
+  }
+  const warmed = await index.warm(provider, { budgetMs: 15 })
+  assert.equal(warmed.partial, true)
+  assert.ok(index.cache.size < 3)
+})
+
+test('a sweep that matches nothing still warms the cache', async () => {
+  const provider = {
+    listSessions: async () => [{ header: { id: 'a', cwd: '/w' } }, { header: { id: 'b', cwd: '/w' } }],
+    readSession: async () => ({ events: [message('some text')] }),
+  }
+  const index = createSearchIndex(() => 0)
+  const missed = await index.sweep(provider, { query: '\u0000', skip: new Set(), limit: 1, budgetMs: 1000 })
+  assert.deepEqual(missed.items, [])
+  assert.equal(missed.partial, false)
+  assert.equal(index.cache.size, 2, 'the warm-up relies on this side effect')
+})
+
 test('search route merges indexed hits with the substring sweep', async () => {
   const { ctx, routes } = hostContext(
     [{ header: { id: 's1', cwd: '/w' } }, { header: { id: 's2', cwd: '/w' } }],
