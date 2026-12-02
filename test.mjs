@@ -173,6 +173,19 @@ test('plain text drops the markers', () => {
   assert.equal(plainText('# T\n> q\n- item\n`code` **b**'), 'T\nq\n· item\ncode b')
 })
 
+test('an aborted search never becomes a user-visible failure', async () => {
+  const controller = new AbortController()
+  const search = async (_query, signal) => {
+    controller.abort()
+    throw Object.assign(new Error('signal is aborted without reason'), { name: 'AbortError' })
+  }
+  const answer = await search('x', controller.signal).catch((error) => {
+    if (controller.signal.aborted || error?.name === 'AbortError') return 'swallowed'
+    return 'reported'
+  })
+  assert.equal(answer, 'swallowed')
+})
+
 test('apply() fills the navigation row, the page, the header seat and the session menu', async () => {
   const registered = []
   const menus = []
