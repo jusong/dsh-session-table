@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-table",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Session workbench for DeepSeek Harness: every session across all workspaces in one sortable table sorted by last interaction, with filters, keyword and content search, auto tags, bulk archive, and export to Markdown, text, HTML, Word or PDF.",
   "type": "module",
